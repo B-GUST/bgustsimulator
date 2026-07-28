@@ -1,4 +1,6 @@
 mod stats;
+mod nash;
+mod diagnostic;
 
 use axum::{
     routing::post,
@@ -15,10 +17,12 @@ async fn main() {
     let swagger = utoipa_swagger_ui::SwaggerUi::new("/docs")
         .url("/api/openapi.json", ApiDoc::openapi());
 
-    // Construir router con endpoint de simulación
     let app = Router::new()
         .merge(swagger)
-        .route("/api/v1/simulate", post(handle_simulation));
+        .route("/api/v1/simulate", post(handle_simulation))
+        .route("/api/v1/simulate/nash", post(nash::handle_nash))
+        .route("/api/v1/diagnostic/volume-forecast", post(diagnostic::handle_volume_forecast))
+        .route("/api/v1/diagnostic/binarization", post(diagnostic::handle_binarization));
 
     let addr = SocketAddr::from(([127, 0, 0, 1], 8002));
     println!("📡 Listening on http://{}", addr);
@@ -33,7 +37,8 @@ async fn main() {
     request_body = SimulationRequest,
     responses(
         (status = 200, description = "Monte Carlo simulation results", body = SimulationResponse)
-    )
+    ),
+    tag = "Monte Carlo"
 )]
 async fn handle_simulation(
     Json(payload): Json<SimulationRequest>,
@@ -47,21 +52,37 @@ async fn handle_simulation(
 #[openapi(
     paths(
         handle_simulation,
+        nash::handle_nash,
+        diagnostic::handle_volume_forecast,
+        diagnostic::handle_binarization,
     ),
     components(
         schemas(
             SimulationRequest,
             SimulationResponse,
+            nash::NashRequest,
+            nash::NashResponse,
+            nash::PayoffMatrix,
+            diagnostic::VolumeForecastRequest,
+            diagnostic::VolumeForecastResponse,
+            diagnostic::DailyForecast,
+            diagnostic::BinarizationRequest,
+            diagnostic::BinarizationResponse,
         )
     ),
     info(
-        title = "bgustsimulator — Monte Carlo & Decision Service",
-        description = "Pre-ingestion simulation service for Monte Carlo analysis of document processing costs, success rates, and risk assessment.",
-        version = "0.1.0",
+        title = "bgustsimulator — Simulation & Diagnostic Service",
+        description = "Pre-ingestion simulation and diagnostic service. Provides Monte Carlo analysis, Nash equilibrium game theory, volume-based cost forecasting, and binarization success prediction.",
+        version = "0.2.0",
         contact(name = "B-GUST", email = "augustbenitogroup@gmail.com", url = "https://bgustops.com")
     ),
     servers(
         (url = "http://localhost:8002", description = "Local development"),
+    ),
+    tags(
+        (name = "Monte Carlo", description = "Monte Carlo document processing simulation"),
+        (name = "Nash", description = "Nash equilibrium game theory simulation"),
+        (name = "Diagnostic", description = "Pre-ingestion diagnostic and forecasting"),
     ),
 )]
 struct ApiDoc;
