@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct SimulationRequest {
     pub iterations: usize,
     pub base_success_rate: f64,
@@ -8,7 +9,7 @@ pub struct SimulationRequest {
     pub num_docs: usize,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct SimulationResponse {
     pub expected_success_rate: f64,
     pub successful_docs: usize,
