@@ -24,7 +24,20 @@ async fn main() {
         .route("/api/v1/diagnostic/volume-forecast", post(diagnostic::handle_volume_forecast))
         .route("/api/v1/diagnostic/binarization", post(diagnostic::handle_binarization));
 
-    let addr = SocketAddr::from(([127, 0, 0, 1], 8002));
+    let preferred = bgust_common::config::env_or("BGUST_SIMULATOR_PORT", "8002")
+        .parse::<u16>()
+        .unwrap_or(8002);
+    let port = bgust_common::registry::bind_available(preferred, 100);
+    let _ = bgust_common::registry::register_service(
+        "bgustsimulator",
+        &format!("http://127.0.0.1:{port}"),
+        "/docs",
+        "/api/openapi.json",
+        "Monte Carlo & Decision Service",
+        &["simulator", "stats", "nash"],
+    );
+
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
     println!("📡 Listening on http://{}", addr);
 
     let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
