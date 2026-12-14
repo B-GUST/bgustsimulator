@@ -3,12 +3,17 @@ mod nash;
 mod diagnostic;
 
 use axum::{
-    routing::post,
+    extract::DefaultBodyLimit,
+    http::StatusCode,
+    middleware,
+    routing::{get, post},
     Json, Router,
 };
 use std::net::SocketAddr;
 use utoipa::OpenApi;
 use crate::stats::{SimulationRequest, SimulationResponse, run_monte_carlo};
+
+const MAX_BODY_LIMIT_BYTES: usize = 2 * 1024 * 1024;
 
 #[tokio::main]
 async fn main() {
@@ -17,12 +22,22 @@ async fn main() {
     let swagger = utoipa_swagger_ui::SwaggerUi::new("/docs")
         .url("/api/openapi.json", ApiDoc::openapi());
 
-    let app = Router::new()
-        .merge(swagger)
+    // Rutas protegidas (requieren autenticación)
+    let protected = Router::new()
         .route("/api/v1/simulate", post(handle_simulation))
         .route("/api/v1/simulate/nash", post(nash::handle_nash))
         .route("/api/v1/diagnostic/volume-forecast", post(diagnostic::handle_volume_forecast))
-        .route("/api/v1/diagnostic/binarization", post(diagnostic::handle_binarization));
+        .route("/api/v1/diagnostic/binarization", post(diagnostic::handle_binarization))
+        .route_layer(middleware::from_fn(bgust_common::auth::auth_middleware));
+
+    // Rutas públicas (/health, /docs, /api/openapi.json vía swagger)
+    let public = Router::new().route("/health", get(handle_health));
+
+    let app = public
+        .merge(protected)
+        .merge(swagger)
+        .layer(bgust_common::config::cors_layer())
+        .layer(DefaultBodyLimit::max(MAX_BODY_LIMIT_BYTES));
 
     let preferred = bgust_common::config::env_or("BGUST_SIMULATOR_PORT", "8002")
         .parse::<u16>()
@@ -31,7 +46,7 @@ async fn main() {
     let _ = bgust_common::registry::register_service(
         "bgustsimulator",
         &format!("http://127.0.0.1:{port}"),
-        "/docs",
+        "/health",
         "/api/openapi.json",
         "Monte Carlo & Decision Service",
         &["simulator", "stats", "nash"],
@@ -44,21 +59,34 @@ async fn main() {
     axum::serve(listener, app).await.unwrap();
 }
 
+/// Health check público (sin autenticación).
+async fn handle_health() -> Json<serde_json::Value> {
+    Json(serde_json::json!({"status": "ok", "service": "bgustsimulator"}))
+}
+
 #[utoipa::path(
     post,
     path = "/api/v1/simulate",
     request_body = SimulationRequest,
     responses(
-        (status = 200, description = "Monte Carlo simulation results", body = SimulationResponse)
+        (status = 200, description = "Monte Carlo simulation results", body = SimulationResponse),
+        (status = 400, description = "Invalid simulation request"),
+        (status = 500, description = "Internal task failure")
     ),
     tag = "Monte Carlo"
 )]
 async fn handle_simulation(
     Json(payload): Json<SimulationRequest>,
-) -> Json<SimulationResponse> {
+) -> Result<Json<SimulationResponse>, (StatusCode, String)> {
     println!("📊 Received simulation request: num_docs={}, base_success_rate={}", payload.num_docs, payload.base_success_rate);
-    let response = run_monte_carlo(payload);
-    Json(response)
+    match tokio::task::spawn_blocking(move || run_monte_carlo(payload)).await {
+        Ok(Ok(response)) => Ok(Json(response)),
+        Ok(Err(validation_error)) => Err((StatusCode::BAD_REQUEST, validation_error)),
+        Err(join_error) => Err((
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("simulation task failed: {join_error}"),
+        )),
+    }
 }
 
 #[derive(OpenApi)]
