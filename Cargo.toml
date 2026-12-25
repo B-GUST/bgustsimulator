@@ -2,10 +2,19 @@
 name = "bgustsimulator"
 version = "0.1.0"
 edition = "2021"
-license = "AGPL-3.0-only OR LicenseRef-Commercial"
+
+description = "Monte Carlo simulation and token-cost risk evaluation microservice built in Rust with Axum"
+license = "AGPL-3.0-only"
+repository = "https://github.com/B-GUST/bgustsimulator"
+homepage = "https://bgustops.com/portfolio"
+documentation = "https://bgustops.com/docs"
+readme = "README.md"
+keywords = ["monte-carlo", "simulation", "risk", "llm-cost", "axum"]
+categories = ["simulation", "science"]
+exclude = [".GCC/", ".aiyoucli/", ".env*", "target/", "models/", "*.bssm", "*.gguf", "*.safetensors"]
 
 [dependencies]
-bgust-common = { path = "../bgust-common" }
+bgust-common = { version = "0.2.0", path = "../bgust-common" }
 tokio = { version = "1.36", features = ["full"] }
 anyhow = "1.0"
 serde = { version = "1.0", features = ["derive"] }

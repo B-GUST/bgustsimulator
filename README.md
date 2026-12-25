@@ -1,106 +1,57 @@
-# bgustsimulator 📊
+# `bgustsimulator`
 
-**Servicio de Simulaciones Monte Carlo y Evaluación de Riesgos del Ecosistema BGUST.**
+[![Crates.io](https://img.shields.io/crates/v/bgustsimulator.svg)](https://crates.io/crates/bgustsimulator) [![Docs.rs](https://docs.rs/bgustsimulator/badge.svg)](https://docs.rs/bgustsimulator) [![License](https://img.shields.io/badge/license-AGPL--3.0%20%7C%20Commercial-orange.svg)](./LICENSE) [![Rust](https://img.shields.io/badge/rust-1.85%2B-orange.svg)](https://www.rust-lang.org) [![GitHub](https://img.shields.io/badge/github-B--GUST%2Fbgustsimulator-181717.svg)](https://github.com/B-GUST/bgustsimulator) [![Docs](https://img.shields.io/badge/docs-mdBook-blue.svg)](https://bgustops.com/docs)
 
-`bgustsimulator` es un microservicio analítico y predictivo desarrollado en Rust usando el framework **Axum**. Su propósito principal es realizar simulaciones estadísticas de Monte Carlo para estimar los costos de consumo de tokens, tasas esperadas de éxito en procesamiento de lotes de documentos y evaluar el nivel de riesgo del pipeline antes de despachar tareas a modelos grandes o entornos de producción.
-
----
-
-## 🌟 Características Clave
-
-*   **Simulación de Monte Carlo Estadística:**
-    *   Genera de forma probabilística miles de iteraciones de ejecución basadas en tasas de éxito base.
-    *   Simula el costo de tokens acumulado penalizando o calculando costos extras para documentos fallidos y reintentos.
-*   **Estimación de Intervalos de Confianza (95% CI):**
-    *   Calcula los límites inferior y superior de costo basándose en percentiles (2.5% y 97.5%) en el conjunto ordenado de iteraciones de simulación.
-*   **Clasificación Dinámica de Riesgo:**
-    *   Evalúa automáticamente el nivel de riesgo en `"Low"`, `"Medium"`, o `"High"` según la tasa esperada de fallos.
-*   **API REST Ultrarrápida (Axum):**
-    *   Endpoint `/api/v1/simulate` altamente concurrente y optimizado para responder consultas en milisegundos.
+**Monte Carlo Simulation & Token-Cost Risk Evaluation Microservice built in Rust (`Axum`).**
 
 ---
 
-## 🏗️ Arquitectura y Flujo Analítico
+## Features
 
-```
-             [ Cliente / Orquestador ]
-                         │
-                         ▼ (POST /api/v1/simulate)
-               [ Router Web (Axum) ]
-                         │
-                         ▼
-        [ Motor de Simulación Monte Carlo ]
-      - Generación probabilística (rand Rng)
-      - Ejecución iterativa por lotes
-      - Cálculo de Percentiles y Confianza
-                         │
-                         ▼
-              [ Evaluación de Riesgo ]
-                         │
-                         ▼ (JSON Response)
-                   [ Respuesta ]
+- **Monte Carlo Cost & Throughput Modeling** — Simulates token budgets, latency distributions, and batch success probabilities before committing GPU/API spend.
+- **Pipeline Risk Scoring** — Quantifies P50/P95/P99 cost variance and failure risk for large-scale document processing and multi-agent swarms.
+- **OpenAPI-First Microservice** — Typed JSON endpoints documented with `utoipa-swagger-ui` and secured via `bgust-common`.
+
+## Installation & Quickstart
+
+```bash
+cargo install bgustsimulator
+bgustsimulator
 ```
 
----
+## Configuration (Environment Variables)
 
-## 🚀 Requisitos e Instalación
+| Variable | Default | Description |
+|---|---|---|
+| `JWT_SECRET` | — | JWT signing secret for API authentication |
+| `SURREALDB_ENDPOINT` | `127.0.0.1:8000` | SurrealDB connection endpoint |
+| `SURREALDB_NS` / `SURREALDB_DB` | `bgust` / `simulator` | Namespace and database |
+| `REDPANDA_ENDPOINT` | `localhost:9094` | Kafka/Redpanda event broker endpoint |
+| `ALLOWED_ORIGINS` | `http://localhost:3000` | Allowed CORS origins |
+| `RUST_LOG` | `info,bgustsimulator=debug` | Structured log filter |
 
-### Requisitos Previos
+## Attributions & Credits
 
-*   [Rust](https://rustup.rs/) (Edición 2021)
-
-### Pasos
-
-1.  **Clonar el repositorio:**
-    ```bash
-    git clone https://github.com/B-GUST/bgustsimulator.git
-    cd bgustsimulator
-    ```
-
-2.  **Compilar el servicio:**
-    ```bash
-    cargo build --release
-    ```
-
-3.  **Iniciar el servidor:**
-    El servidor se levantará por defecto en `127.0.0.1:8002`.
-    ```bash
-    cargo run --release
-    ```
+- [`axum`](https://github.com/tokio-rs/axum), [`rand`](https://github.com/rust-random/rand), [`tokio`](https://github.com/tokio-rs/tokio), [`utoipa`](https://github.com/juhaku/utoipa), [`bgust-common`](https://github.com/B-GUST/bgust-common) (MIT / Apache-2.0)
 
 ---
 
-## 📡 Referencia de API
+## Contributing
 
-### POST `/api/v1/simulate`
+Contributions from the open-source community are warmly welcome!
 
-Realiza una simulación estadística.
-
-#### Cuerpo de la Petición (Request JSON)
-```json
-{
-  "iterations": 10000,
-  "base_success_rate": 0.88,
-  "token_cost_per_doc": 0.045,
-  "num_docs": 500
-}
-```
-
-#### Respuesta (Response JSON)
-```json
-{
-  "expected_success_rate": 0.8802,
-  "successful_docs": 440,
-  "failed_docs": 60,
-  "estimated_total_cost": 20.45,
-  "confidence_95_cost_lower": 18.25,
-  "confidence_95_cost_upper": 22.80,
-  "risk_level": "Medium"
-}
-```
+1. Fork this repository and create a branch (`git checkout -b feat/your-improvement`).
+2. Run formatting, linting, and tests before opening a PR:
+   ```bash
+   cargo fmt --check
+   CARGO_BUILD_JOBS=2 cargo clippy -j 2 --all-targets
+   CARGO_BUILD_JOBS=2 cargo test -j 2
+   ```
+3. Follow the guidelines in [`CONTRIBUTING.md`](./CONTRIBUTING.md) and never commit `.env` files, credentials, or binary model weights.
+4. Open a Pull Request describing **why** the change matters, **what** changed, and **how** it was tested.
 
 ---
 
-## 📜 Licencia
+## License
 
-Este proyecto está bajo la licencia MIT.
+Dual-licensed under **AGPL-3.0-only** ([`LICENSE`](./LICENSE)) and the optional **B-GUST Commercial License** ([`COMMERCIAL_LICENSE.md`](./COMMERCIAL_LICENSE.md)).
